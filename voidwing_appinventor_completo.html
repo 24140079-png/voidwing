@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>VoidWing</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #000;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            position: fixed;
+        }
+        #gameContainer {
+            width: 100%;
+            height: 100%;
+            background: #020818;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #020818;
+        }
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            font-family: 'Courier New', monospace;
+            color: #00D4FF;
+            z-index: 50;
+        }
+        .hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 12px;
+            text-shadow: 0 0 10px #00D4FF;
+        }
+        .hud-item {
+            margin: 5px 0;
+        }
+        .score-display {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            text-align: right;
+            font-size: 12px;
+            text-shadow: 0 0 10px #00D4FF;
+        }
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(2, 8, 24, 0.98);
+            border: 2px solid #00D4FF;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+            min-width: 280px;
+            max-width: 90%;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+            pointer-events: auto;
+        }
+        .modal.active {
+            display: block;
+        }
+        .modal h1 {
+            color: #00D4FF;
+            font-size: 28px;
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+        }
+        .modal p {
+            color: #AAA;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        .modal button {
+            background: #00D4FF;
+            color: #020818;
+            border: none;
+            padding: 12px 24px;
+            margin: 10px 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            transition: all 0.2s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .modal button:active {
+            transform: scale(0.95);
+        }
+        .difficulty-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .difficulty-btn {
+            padding: 12px;
+            border: 2px solid #00D4FF;
+            background: transparent;
+            color: #00D4FF;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 11px;
+            transition: all 0.2s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .difficulty-btn:active {
+            background: rgba(0, 212, 255, 0.2);
+        }
+        .difficulty-btn.selected {
+            background: #00D4FF;
+            color: #020818;
+        }
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .level-btn {
+            padding: 10px;
+            border: 1px solid #00D4FF;
+            background: transparent;
+            color: #00D4FF;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 10px;
+            transition: all 0.2s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .level-btn:active:not(:disabled) {
+            background: rgba(0, 212, 255, 0.2);
+        }
+        .level-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        @media (max-width: 600px) {
+            .modal {
+                min-width: 85vw;
+                padding: 20px;
+            }
+            .modal h1 {
+                font-size: 20px;
+            }
+            .modal p {
+                font-size: 12px;
+            }
+            .hud, .score-display {
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui">
+            <div class="hud">
+                <div class="hud-item">VIDAS: <span id="lives">3</span></div>
+                <div class="hud-item">NIVEL: <span id="level">1</span></div>
+                <div class="hud-item">COMBO: <span id="combo">0</span>x</div>
+            </div>
+            <div class="score-display">
+                <div>PUNTUACIÓN</div>
+                <div id="score" style="font-size: 16px; font-weight: bold;">0</div>
+                <div style="font-size: 10px; margin-top: 5px;">MÁX: <span id="highScore">0</span></div>
+            </div>
+            <div id="pauseModal" class="modal">
+                <h1>PAUSA</h1>
+                <p>El juego está pausado</p>
+                <button onclick="game.resume()">REANUDAR</button>
+                <button onclick="game.goToMenu()">MENÚ</button>
+            </div>
+            <div id="gameOverModal" class="modal">
+                <h1>GAME OVER</h1>
+                <p>Puntuación: <span id="finalScore">0</span></p>
+                <p id="newRecord" style="color: #FFD700; display: none;">¡NUEVO RÉCORD!</p>
+                <button onclick="game.restart()">REINTENTAR</button>
+                <button onclick="game.goToMenu()">MENÚ</button>
+            </div>
+            <div id="levelClearModal" class="modal">
+                <h1>¡NIVEL COMPLETADO!</h1>
+                <p>Puntuación: <span id="levelScore">0</span></p>
+                <button onclick="game.nextLevel()">SIGUIENTE</button>
+            </div>
+            <div id="mainMenuModal" class="modal active">
+                <h1>VOIDWING</h1>
+                <p style="color: #7B2FFF; margin-bottom: 20px;">SPACE SHOOTER</p>
+                <button onclick="game.showDifficultySelect()">JUGAR</button>
+                <button onclick="game.showHighScores()">PUNTUACIONES</button>
+                <button onclick="game.showCredits()">CRÉDITOS</button>
+            </div>
+            <div id="difficultyModal" class="modal">
+                <h1>DIFICULTAD</h1>
+                <div class="difficulty-selector">
+                    <button class="difficulty-btn selected" onclick="game.selectDifficulty('easy')">FÁCIL</button>
+                    <button class="difficulty-btn" onclick="game.selectDifficulty('normal')">NORMAL</button>
+                    <button class="difficulty-btn" onclick="game.selectDifficulty('hard')">DIFÍCIL</button>
+                </div>
+                <p id="difficultyDesc" style="font-size: 11px; margin: 15px 0;">Auto-disparo activado. Enemigos más lentos.</p>
+                <button onclick="game.showLevelSelect()">SIGUIENTE</button>
+            </div>
+            <div id="levelSelectModal" class="modal">
+                <h1>SELECCIONA NIVEL</h1>
+                <div class="level-grid" id="levelGrid"></div>
+                <button onclick="game.showDifficultySelect()">ATRÁS</button>
+            </div>
+            <div id="highScoresModal" class="modal">
+                <h1>PUNTUACIONES</h1>
+                <div id="highScoresList" style="text-align: left; margin: 20px 0; font-size: 12px;"></div>
+                <button onclick="game.showMainMenu()">ATRÁS</button>
+            </div>
+            <div id="creditsModal" class="modal">
+                <h1>CRÉDITOS</h1>
+                <p style="font-size: 11px; line-height: 1.8;">
+                    <strong>VoidWing v1.0</strong><br>
+                    Juego de Disparos Espacial<br><br>
+                    HTML5 Canvas + JavaScript<br>
+                    Optimizado para App Inventor<br><br>
+                    © 2026
+                </p>
+                <button onclick="game.showMainMenu()">ATRÁS</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GAME_CONFIG = {
+            LOGICAL_WIDTH: 390,
+            LOGICAL_HEIGHT: 700,
+            PLAYER_SPEED: 280,
+            PLAYER_FIRE_RATE: 0.25,
+            PLAYER_BULLET_SPEED: 600,
+            PLAYER_WIDTH: 44,
+            PLAYER_HEIGHT: 44,
+            ENEMY_WIDTH: 36,
+            ENEMY_HEIGHT: 36,
+            ENEMY_BULLET_SPEED: 320,
+            BOSS_WIDTH: 80,
+            BOSS_HEIGHT: 80,
+            BOSS_SPEED: 120,
+            BOSS_BULLET_SPEED: 380,
+            POWERUP_SPEED: 90,
+            POWERUP_WIDTH: 28,
+            POWERUP_HEIGHT: 28,
+            POWERUP_DROP_CHANCE: 0.18,
+            SCORE_ENEMY: 100,
+            SCORE_BOSS_HIT: 50,
+            SCORE_POWERUP: 200,
+            SCORE_LEVEL_CLEAR: 1000,
+            TARGET_FPS: 60,
+        };
+
+        const DIFFICULTY_CONFIGS = {
+            easy: {
+                label: "FÁCIL",
+                description: "Auto-disparo activado. Enemigos más lentos.",
+                enemySpeedMultiplier: 0.7,
+                enemyFireRateMultiplier: 0.5,
+                playerLives: 5,
+                scoreMultiplier: 0.75,
+                autoFire: true,
+            },
+            normal: {
+                label: "NORMAL",
+                description: "Experiencia equilibrada.",
+                enemySpeedMultiplier: 1.0,
+                enemyFireRateMultiplier: 1.0,
+                playerLives: 3,
+                scoreMultiplier: 1.0,
+                autoFire: false,
+            },
+            hard: {
+                label: "DIFÍCIL",
+                description: "Enemigos rápidos. Sin piedad.",
+                enemySpeedMultiplier: 1.5,
+                enemyFireRateMultiplier: 1.8,
+                playerLives: 2,
+                scoreMultiplier: 2.0,
+                autoFire: false,
+            },
+        };
+
+        const POWERUP_CONFIGS = {
+            shield: { label: "ESCUDO", color: "#00D4FF", duration: 8 },
+            double_shot: { label: "DOBLE DISPARO", color: "#7B2FFF", duration: 10 },
+            speed: { label: "VELOCIDAD", color: "#FFD700", duration: 6 },
+            extra_life: { label: "VIDA EXTRA", color: "#FF4500", duration: 0 },
+            bomb: { label: "BOMBA", color: "#FF69B4", duration: 0 },
+        };
+
+        let idCounter = 0;
+        function uid() {
+            return `e${++idCounter}`;
+        }
+
+        class VoidWingGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.setupCanvas();
+
+                this.state = null;
+                this.currentScreen = 'menu';
+                this.selectedDifficulty = 'normal';
+                this.selectedLevel = 1;
+                this.highScores = this.loadHighScores();
+                this.isPaused = false;
+                this.autoFireTimer = 0;
+
+                this.keys = {};
+                this.touches = {};
+                this.setupInput();
+
+                this.lastTime = Date.now();
+                this.gameLoop();
+            }
+
+            setupCanvas() {
+                const container = document.getElementById('gameContainer');
+                this.canvas.width = container.clientWidth;
+                this.canvas.height = container.clientHeight;
+                this.scaleX = this.canvas.width / GAME_CONFIG.LOGICAL_WIDTH;
+                this.scaleY = this.canvas.height / GAME_CONFIG.LOGICAL_HEIGHT;
+            }
+
+            setupInput() {
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    if (e.key === ' ') this.handleFire();
+                    if (e.key === 'Escape') this.togglePause();
+                });
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    for (let touch of e.touches) {
+                        this.touches[touch.identifier] = {
+                            x: touch.clientX,
+                            y: touch.clientY,
+                        };
+                    }
+                    if (this.currentScreen === 'game' && this.state.phase === 'playing') {
+                        this.firePlayerBullet();
+                    }
+                }, { passive: false });
+
+                this.canvas.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    for (let touch of e.touches) {
+                        this.touches[touch.identifier] = {
+                            x: touch.clientX,
+                            y: touch.clientY,
+                        };
+                    }
+                }, { passive: false });
+
+                this.canvas.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    for (let touch of e.changedTouches) {
+                        delete this.touches[touch.identifier];
+                    }
+                }, { passive: false });
+            }
+
+            gameLoop() {
+                const now = Date.now();
+                const dt = Math.min((now - this.lastTime) / 1000, 0.033);
+                this.lastTime = now;
+
+                if (this.currentScreen === 'game' && !this.isPaused) {
+                    this.update(dt);
+                }
+                this.render();
+
+                requestAnimationFrame(() => this.gameLoop());
+            }
+
+            update(dt) {
+                if (!this.state) return;
+
+                if (this.state.phase === 'countdown') {
+                    this.state.countdownTimer -= dt;
+                    if (this.state.countdownTimer <= 0) {
+                        this.state.phase = 'playing';
+                    }
+                    return;
+                }
+
+                if (this.state.phase !== 'playing') return;
+
+                this.updatePlayer(dt);
+                this.updateEnemies(dt);
+                if (this.state.boss) this.updateBoss(dt);
+                this.updateBullets(dt);
+                this.updatePowerUps(dt);
+                this.updateParticles(dt);
+                this.checkCollisions();
+                this.state.levelTime += dt;
+
+                if (DIFFICULTY_CONFIGS[this.selectedDifficulty].autoFire) {
+                    this.autoFireTimer -= dt;
+                    if (this.autoFireTimer <= 0) {
+                        this.firePlayerBullet();
+                        this.autoFireTimer = 0.25;
+                    }
+                }
+
+                if (this.state.comboTimer > 0) {
+                    this.state.comboTimer -= dt;
+                } else {
+                    this.state.comboCount = 0;
+                }
+
+                if (this.state.enemies.length === 0 && (!this.state.boss || !this.state.boss.isAlive)) {
+                    this.state.phase = 'level_clear';
+                    this.showLevelClear();
+                }
+
+                if (this.state.player.lives <= 0) {
+                    this.state.phase = 'game_over';
+                    this.showGameOver();
+                }
+            }
+
+            updatePlayer(dt) {
+                const p = this.state.player;
+                let dx = 0;
+                if (this.keys['arrowleft'] || this.keys['a']) dx -= 1;
+                if (this.keys['arrowright'] || this.keys['d']) dx += 1;
+
+                for (let id in this.touches) {
+                    const touch = this.touches[id];
+                    const centerX = this.canvas.width / 2;
+                    if (touch.x < centerX - 50) dx = -1;
+                    else if (touch.x > centerX + 50) dx = 1;
+                }
+
+                const hasSpeed = p.activeEffects.some(e => e.type === 'speed');
+                const speed = GAME_CONFIG.PLAYER_SPEED * (hasSpeed ? 1.6 : 1);
+                p.pos.x = Math.max(
+                    p.width / 2,
+                    Math.min(GAME_CONFIG.LOGICAL_WIDTH - p.width / 2, p.pos.x + dx * speed * dt)
+                );
+
+                if (p.invincibleTimer > 0) p.invincibleTimer -= dt;
+                p.activeEffects = p.activeEffects
+                    .map(e => ({ ...e, remainingTime: e.remainingTime - dt }))
+                    .filter(e => e.remainingTime > 0);
+            }
+
+            updateEnemies(dt) {
+                const diffCfg = DIFFICULTY_CONFIGS[this.selectedDifficulty];
+                for (let e of this.state.enemies) {
+                    if (!e.isAlive) continue;
+
+                    const moveSpeed = 80 * diffCfg.enemySpeedMultiplier;
+                    e.pos.x += this.state.formation.direction * moveSpeed * dt;
+
+                    e.fireTimer -= dt;
+                    if (e.fireTimer <= 0) {
+                        this.fireEnemyBullet(e);
+                        e.fireTimer = (2 + Math.random() * 2) / diffCfg.enemyFireRateMultiplier;
+                    }
+                }
+
+                this.state.formation.moveTimer -= dt;
+                if (this.state.formation.moveTimer <= 0) {
+                    this.state.formation.direction *= -1;
+                    this.state.formation.moveTimer = 0.8;
+                }
+            }
+
+            updateBoss(dt) {
+                const boss = this.state.boss;
+                if (!boss || !boss.isAlive) return;
+
+                boss.moveTimer -= dt;
+                if (boss.moveTimer <= 0) {
+                    boss.pos.x = Math.random() * (GAME_CONFIG.LOGICAL_WIDTH - boss.width) + boss.width / 2;
+                    boss.moveTimer = 1.5;
+                }
+
+                boss.fireTimer -= dt;
+                if (boss.fireTimer <= 0) {
+                    this.fireBossBullets();
+                    boss.fireTimer = 0.8;
+                }
+            }
+
+            updateBullets(dt) {
+                this.state.bullets = this.state.bullets.filter(b => {
+                    b.pos.x += b.velocity.x * dt;
+                    b.pos.y += b.velocity.y * dt;
+                    return b.pos.y > -10 && b.pos.y < GAME_CONFIG.LOGICAL_HEIGHT + 10 &&
+                           b.pos.x > -10 && b.pos.x < GAME_CONFIG.LOGICAL_WIDTH + 10;
+                });
+            }
+
+            updatePowerUps(dt) {
+                this.state.powerUps = this.state.powerUps.filter(p => {
+                    p.pos.y += p.velocity.y * dt;
+                    return p.pos.y < GAME_CONFIG.LOGICAL_HEIGHT + 10;
+                });
+            }
+
+            updateParticles(dt) {
+                this.state.particles = this.state.particles.filter(p => {
+                    p.pos.x += p.velocity.x * dt;
+                    p.pos.y += p.velocity.y * dt;
+                    p.life -= dt;
+                    return p.life > 0;
+                });
+            }
+
+            checkCollisions() {
+                for (let bullet of this.state.bullets.filter(b => b.isPlayerBullet)) {
+                    for (let enemy of this.state.enemies) {
+                        if (this.rectsOverlap(bullet, enemy)) {
+                            enemy.hp -= bullet.damage;
+                            if (enemy.hp <= 0) {
+                                enemy.isAlive = false;
+                                this.state.player.score += Math.round(enemy.scoreValue * this.state.scoreMultiplier);
+                                this.state.comboCount++;
+                                this.state.comboTimer = 3;
+                                this.addExplosion(enemy.pos, 15);
+                            }
+                            bullet.markedForDelete = true;
+                        }
+                    }
+
+                    if (this.state.boss && this.rectsOverlap(bullet, this.state.boss)) {
+                        this.state.boss.hp -= bullet.damage;
+                        if (this.state.boss.hp <= 0) {
+                            this.state.boss.isAlive = false;
+                            this.state.player.score += Math.round(this.state.boss.scoreValue * this.state.scoreMultiplier);
+                            this.addExplosion(this.state.boss.pos, 30);
+                        }
+                        bullet.markedForDelete = true;
+                    }
+                }
+
+                this.state.bullets = this.state.bullets.filter(b => !b.markedForDelete);
+
+                const hasShield = this.state.player.activeEffects.some(e => e.type === 'shield');
+                for (let bullet of this.state.bullets.filter(b => !b.isPlayerBullet)) {
+                    if (this.rectsOverlap(bullet, this.state.player)) {
+                        if (hasShield) {
+                            this.state.player.activeEffects = this.state.player.activeEffects.filter(e => e.type !== 'shield');
+                        } else {
+                            this.state.player.lives--;
+                            this.state.player.invincibleTimer = 2;
+                        }
+                        bullet.markedForDelete = true;
+                    }
+                }
+
+                this.state.bullets = this.state.bullets.filter(b => !b.markedForDelete);
+
+                for (let pu of this.state.powerUps) {
+                    if (this.rectsOverlap(pu, this.state.player)) {
+                        this.applyPowerUp(pu.type);
+                        pu.markedForDelete = true;
+                    }
+                }
+
+                this.state.powerUps = this.state.powerUps.filter(p => !p.markedForDelete);
+            }
+
+            rectsOverlap(a, b) {
+                return a.pos.x - a.width / 2 < b.pos.x + b.width / 2 &&
+                       a.pos.x + a.width / 2 > b.pos.x - b.width / 2 &&
+                       a.pos.y - a.height / 2 < b.pos.y + b.height / 2 &&
+                       a.pos.y + a.height / 2 > b.pos.y - b.height / 2;
+            }
+
+            applyPowerUp(type) {
+                const cfg = POWERUP_CONFIGS[type];
+                if (type === 'extra_life') {
+                    this.state.player.lives++;
+                } else if (type === 'bomb') {
+                    for (let e of this.state.enemies) {
+                        if (e.isAlive) {
+                            e.isAlive = false;
+                            this.addExplosion(e.pos, 10);
+                        }
+                    }
+                } else {
+                    this.state.player.activeEffects.push({ type, remainingTime: cfg.duration });
+                }
+                this.state.player.score += Math.round(200 * this.state.scoreMultiplier);
+            }
+
+            firePlayerBullet() {
+                const hasDouble = this.state.player.activeEffects.some(e => e.type === 'double_shot');
+                const bullets = [];
+
+                if (hasDouble) {
+                    bullets.push(
+                        { id: uid(), pos: { x: this.state.player.pos.x - 10, y: this.state.player.pos.y - this.state.player.height / 2 }, velocity: { x: 0, y: -GAME_CONFIG.PLAYER_BULLET_SPEED }, width: 6, height: 16, isPlayerBullet: true, damage: 1 },
+                        { id: uid(), pos: { x: this.state.player.pos.x + 10, y: this.state.player.pos.y - this.state.player.height / 2 }, velocity: { x: 0, y: -GAME_CONFIG.PLAYER_BULLET_SPEED }, width: 6, height: 16, isPlayerBullet: true, damage: 1 }
+                    );
+                } else {
+                    bullets.push({
+                        id: uid(),
+                        pos: { x: this.state.player.pos.x, y: this.state.player.pos.y - this.state.player.height / 2 },
+                        velocity: { x: 0, y: -GAME_CONFIG.PLAYER_BULLET_SPEED },
+                        width: 6,
+                        height: 16,
+                        isPlayerBullet: true,
+                        damage: 1,
+                    });
+                }
+
+                this.state.bullets.push(...bullets);
+            }
+
+            fireEnemyBullet(enemy) {
+                const angle = Math.atan2(this.state.player.pos.y - enemy.pos.y, this.state.player.pos.x - enemy.pos.x);
+                this.state.bullets.push({
+                    id: uid(),
+                    pos: { x: enemy.pos.x, y: enemy.pos.y },
+                    velocity: {
+                        x: Math.cos(angle) * GAME_CONFIG.ENEMY_BULLET_SPEED,
+                        y: Math.sin(angle) * GAME_CONFIG.ENEMY_BULLET_SPEED,
+                    },
+                    width: 8,
+                    height: 8,
+                    isPlayerBullet: false,
+                    damage: 1,
+                });
+            }
+
+            fireBossBullets() {
+                const patterns = ['spread', 'aimed', 'spiral'];
+                const pattern = patterns[Math.floor(Math.random() * patterns.length)];
+
+                if (pattern === 'spread') {
+                    for (let i = 0; i < 8; i++) {
+                        const angle = (Math.PI * 2 * i) / 8;
+                        this.state.bullets.push({
+                            id: uid(),
+                            pos: { x: this.state.boss.pos.x, y: this.state.boss.pos.y },
+                            velocity: {
+                                x: Math.cos(angle) * GAME_CONFIG.BOSS_BULLET_SPEED,
+                                y: Math.sin(angle) * GAME_CONFIG.BOSS_BULLET_SPEED,
+                            },
+                            width: 8,
+                            height: 8,
+                            isPlayerBullet: false,
+                            damage: 1,
+                        });
+                    }
+                } else if (pattern === 'aimed') {
+                    const angle = Math.atan2(this.state.player.pos.y - this.state.boss.pos.y, this.state.player.pos.x - this.state.boss.pos.x);
+                    for (let i = -1; i <= 1; i++) {
+                        this.state.bullets.push({
+                            id: uid(),
+                            pos: { x: this.state.boss.pos.x, y: this.state.boss.pos.y },
+                            velocity: {
+                                x: Math.cos(angle + i * 0.3) * GAME_CONFIG.BOSS_BULLET_SPEED,
+                                y: Math.sin(angle + i * 0.3) * GAME_CONFIG.BOSS_BULLET_SPEED,
+                            },
+                            width: 8,
+                            height: 8,
+                            isPlayerBullet: false,
+                            damage: 1,
+                        });
+                    }
+                }
+            }
+
+            addExplosion(pos, count) {
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count;
+                    this.state.particles.push({
+                        id: uid(),
+                        pos: { ...pos },
+                        velocity: {
+                            x: Math.cos(angle) * (100 + Math.random() * 100),
+                            y: Math.sin(angle) * (100 + Math.random() * 100),
+                        },
+                        color: ['#FF4500', '#FF6600', '#FFD700'][Math.floor(Math.random() * 3)],
+                        size: 3 + Math.random() * 3,
+                        life: 0.5,
+                        decay: 1,
+                    });
+                }
+            }
+
+            handleFire() {
+                if (this.currentScreen === 'game' && this.state.phase === 'playing') {
+                    this.firePlayerBullet();
+                }
+            }
+
+            togglePause() {
+                if (this.currentScreen === 'game' && this.state && this.state.phase === 'playing') {
+                    this.isPaused = !this.isPaused;
+                    document.getElementById('pauseModal').classList.toggle('active');
+                }
+            }
+
+            render() {
+                this.ctx.fillStyle = '#020818';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                if (this.currentScreen === 'game' && this.state) {
+                    this.renderGame();
+                }
+            }
+
+            renderGame() {
+                const s = this.state;
+                const sx = this.scaleX;
+                const sy = this.scaleY;
+
+                this.renderStarfield();
+
+                if (s.player.isAlive && (s.player.invincibleTimer <= 0 || Math.floor(s.player.invincibleTimer * 10) % 2 === 0)) {
+                    this.renderPlayer(s.player);
+                }
+
+                for (let e of s.enemies) {
+                    if (e.isAlive) this.renderEnemy(e);
+                }
+
+                if (s.boss && s.boss.isAlive) this.renderBoss(s.boss);
+
+                for (let b of s.bullets) {
+                    this.ctx.fillStyle = b.isPlayerBullet ? '#00D4FF' : '#FF6600';
+                    this.ctx.fillRect(
+                        (b.pos.x - b.width / 2) * sx,
+                        (b.pos.y - b.height / 2) * sy,
+                        b.width * sx,
+                        b.height * sy
+                    );
+                }
+
+                for (let p of s.powerUps) {
+                    const cfg = POWERUP_CONFIGS[p.type];
+                    this.ctx.fillStyle = cfg.color;
+                    this.ctx.fillRect(
+                        (p.pos.x - p.width / 2) * sx,
+                        (p.pos.y - p.height / 2) * sy,
+                        p.width * sx,
+                        p.height * sy
+                    );
+                }
+
+                for (let p of s.particles) {
+                    this.ctx.fillStyle = p.color;
+                    this.ctx.globalAlpha = p.life / 0.5;
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.pos.x * sx, p.pos.y * sy, p.size * sx, 0, Math.PI * 2);
+                    this.ctx.fill();
+                    this.ctx.globalAlpha = 1;
+                }
+
+                if (s.phase === 'countdown') {
+                    const num = Math.ceil(s.countdownTimer);
+                    this.ctx.fillStyle = '#00D4FF';
+                    this.ctx.font = `bold ${60 * sx}px Arial`;
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText(num, this.canvas.width / 2, this.canvas.height / 2);
+                }
+
+                document.getElementById('lives').textContent = Math.max(0, s.player.lives);
+                document.getElementById('level').textContent = s.level;
+                document.getElementById('score').textContent = s.player.score;
+                document.getElementById('combo').textContent = s.comboCount;
+            }
+
+            renderStarfield() {
+                this.ctx.fillStyle = '#020818';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                this.ctx.fillStyle = '#00EEFF';
+                for (let i = 0; i < 60; i++) {
+                    const x = (Math.sin(i * 12.9898) * 43758.5453 % 1) * this.canvas.width;
+                    const y = (Math.sin(i * 78.233) * 43758.5453 % 1) * this.canvas.height;
+                    const size = Math.sin(i * 45.164) * 1 + 0.5;
+                    this.ctx.fillRect(x, y, size, size);
+                }
+            }
+
+            renderPlayer(player) {
+                const sx = this.scaleX;
+                const sy = this.scaleY;
+                const x = player.pos.x * sx;
+                const y = player.pos.y * sy;
+                const w = player.width * sx;
+                const h = player.height * sy;
+
+                this.ctx.fillStyle = '#00D4FF';
+                this.ctx.beginPath();
+                this.ctx.moveTo(x, y - h / 2);
+                this.ctx.lineTo(x + w / 3, y + h / 2);
+                this.ctx.lineTo(x, y + h / 3);
+                this.ctx.lineTo(x - w / 3, y + h / 2);
+                this.ctx.closePath();
+                this.ctx.fill();
+
+                this.ctx.fillStyle = '#0055AA';
+                this.ctx.fillRect(x - w / 2, y + h / 3, w / 4, h / 4);
+                this.ctx.fillRect(x + w / 4, y + h / 3, w / 4, h / 4);
+            }
+
+            renderEnemy(enemy) {
+                const sx = this.scaleX;
+                const sy = this.scaleY;
+                const x = enemy.pos.x * sx;
+                const y = enemy.pos.y * sy;
+                const w = enemy.width * sx;
+                const h = enemy.height * sy;
+
+                this.ctx.fillStyle = '#FF4500';
+                this.ctx.fillRect(x - w / 2, y - h / 2, w, h);
+                this.ctx.fillStyle = '#FF6600';
+                this.ctx.fillRect(x - w / 4, y - h / 4, w / 2, h / 2);
+            }
+
+            renderBoss(boss) {
+                const sx = this.scaleX;
+                const sy = this.scaleY;
+                const x = boss.pos.x * sx;
+                const y = boss.pos.y * sy;
+                const w = boss.width * sx;
+                const h = boss.height * sy;
+
+                this.ctx.fillStyle = '#FF0066';
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, w / 2, 0, Math.PI * 2);
+                this.ctx.fill();
+
+                this.ctx.fillStyle = '#FFFFFF';
+                this.ctx.fillRect(x - w / 4, y - h / 4, w / 2, h / 2);
+
+                const hpPercent = boss.hp / boss.maxHp;
+                this.ctx.fillStyle = '#FF0000';
+                this.ctx.fillRect(x - w / 2, y - h / 2 - 10, w, 4);
+                this.ctx.fillStyle = '#00FF00';
+                this.ctx.fillRect(x - w / 2, y - h / 2 - 10, w * hpPercent, 4);
+            }
+
+            showMainMenu() {
+                this.currentScreen = 'menu';
+                this.hideAllModals();
+                document.getElementById('mainMenuModal').classList.add('active');
+            }
+
+            showDifficultySelect() {
+                this.hideAllModals();
+                document.getElementById('difficultyModal').classList.add('active');
+                this.updateDifficultyDesc();
+            }
+
+            selectDifficulty(diff) {
+                this.selectedDifficulty = diff;
+                document.querySelectorAll('.difficulty-btn').forEach(btn => btn.classList.remove('selected'));
+                event.target.classList.add('selected');
+                this.updateDifficultyDesc();
+            }
+
+            updateDifficultyDesc() {
+                const cfg = DIFFICULTY_CONFIGS[this.selectedDifficulty];
+                document.getElementById('difficultyDesc').textContent = cfg.description;
+            }
+
+            showLevelSelect() {
+                this.hideAllModals();
+                document.getElementById('levelSelectModal').classList.add('active');
+                this.renderLevelGrid();
+            }
+
+            renderLevelGrid() {
+                const grid = document.getElementById('levelGrid');
+                grid.innerHTML = '';
+                for (let i = 1; i <= 50; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = 'level-btn';
+                    btn.textContent = i;
+                    if (i % 10 === 0) btn.textContent += ' 👑';
+                    if (i > this.highScores.unlockedLevel) {
+                        btn.disabled = true;
+                    } else {
+                        btn.onclick = () => this.startGame(i);
+                    }
+                    grid.appendChild(btn);
+                }
+            }
+
+            startGame(level) {
+                this.selectedLevel = level;
+                this.currentScreen = 'game';
+                this.isPaused = false;
+                this.state = this.createInitialState(level);
+                this.hideAllModals();
+            }
+
+            createInitialState(level) {
+                const diffCfg = DIFFICULTY_CONFIGS[this.selectedDifficulty];
+                const enemies = [];
+                const cols = 6;
+                const rows = 3;
+                const startX = (GAME_CONFIG.LOGICAL_WIDTH - cols * 50) / 2;
+
+                for (let row = 0; row < rows; row++) {
+                    for (let col = 0; col < cols; col++) {
+                        enemies.push({
+                            id: uid(),
+                            type: row === 0 ? 'shooter' : 'grunt',
+                            pos: { x: startX + col * 50, y: 60 + row * 50 },
+                            width: GAME_CONFIG.ENEMY_WIDTH,
+                            height: GAME_CONFIG.ENEMY_HEIGHT,
+                            hp: row === 0 ? 2 : 1,
+                            maxHp: row === 0 ? 2 : 1,
+                            fireTimer: 1.5 + Math.random() * 3,
+                            isAlive: true,
+                            scoreValue: row === 0 ? 200 : 100,
+                        });
+                    }
+                }
+
+                const isBoss = level % 10 === 0;
+                const boss = isBoss ? {
+                    id: uid(),
+                    level,
+                    pos: { x: GAME_CONFIG.LOGICAL_WIDTH / 2, y: 100 },
+                    width: GAME_CONFIG.BOSS_WIDTH,
+                    height: GAME_CONFIG.BOSS_HEIGHT,
+                    hp: level === 50 ? 400 : 80 + level * 4,
+                    maxHp: level === 50 ? 400 : 80 + level * 4,
+                    moveTimer: 0,
+                    fireTimer: 1.5,
+                    isAlive: true,
+                    scoreValue: level === 50 ? 50000 : 5000 + level * 100,
+                } : null;
+
+                return {
+                    phase: 'countdown',
+                    level,
+                    player: {
+                        pos: { x: GAME_CONFIG.LOGICAL_WIDTH / 2, y: GAME_CONFIG.LOGICAL_HEIGHT - 80 },
+                        width: GAME_CONFIG.PLAYER_WIDTH,
+                        height: GAME_CONFIG.PLAYER_HEIGHT,
+                        lives: diffCfg.playerLives,
+                        score: 0,
+                        invincibleTimer: 0,
+                        activeEffects: [],
+                        isAlive: true,
+                    },
+                    enemies: isBoss ? [] : enemies,
+                    boss,
+                    bullets: [],
+                    powerUps: [],
+                    particles: [],
+                    formation: { direction: 1, moveTimer: 0.8 },
+                    scoreMultiplier: diffCfg.scoreMultiplier,
+                    comboCount: 0,
+                    comboTimer: 0,
+                    levelTime: 0,
+                    countdownTimer: 3,
+                };
+            }
+
+            showGameOver() {
+                document.getElementById('finalScore').textContent = this.state.player.score;
+                const isNewRecord = this.state.player.score > this.highScores.highScore;
+                if (isNewRecord) {
+                    this.highScores.highScore = this.state.player.score;
+                    document.getElementById('newRecord').style.display = 'block';
+                    this.saveHighScores();
+                } else {
+                    document.getElementById('newRecord').style.display = 'none';
+                }
+                document.getElementById('gameOverModal').classList.add('active');
+            }
+
+            showLevelClear() {
+                document.getElementById('levelScore').textContent = this.state.player.score;
+                if (this.selectedLevel < 50) {
+                    this.highScores.unlockedLevel = Math.max(this.highScores.unlockedLevel, this.selectedLevel + 1);
+                    this.saveHighScores();
+                }
+                document.getElementById('levelClearModal').classList.add('active');
+            }
+
+            showHighScores() {
+                this.hideAllModals();
+                const list = document.getElementById('highScoresList');
+                list.innerHTML = `
+                    <div>Puntuación Máxima: <strong>${this.highScores.highScore}</strong></div>
+                    <div>Nivel Desbloqueado: <strong>${this.highScores.unlockedLevel}/50</strong></div>
+                `;
+                document.getElementById('highScoresModal').classList.add('active');
+            }
+
+            showCredits() {
+                this.hideAllModals();
+                document.getElementById('creditsModal').classList.add('active');
+            }
+
+            resume() {
+                this.isPaused = false;
+                document.getElementById('pauseModal').classList.remove('active');
+            }
+
+            restart() {
+                this.startGame(this.selectedLevel);
+            }
+
+            nextLevel() {
+                if (this.selectedLevel < 50) {
+                    this.startGame(this.selectedLevel + 1);
+                } else {
+                    this.showMainMenu();
+                }
+            }
+
+            goToMenu() {
+                this.showMainMenu();
+            }
+
+            hideAllModals() {
+                document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
+            }
+
+            loadHighScores() {
+                try {
+                    const saved = localStorage.getItem('voidwing_scores');
+                    return saved ? JSON.parse(saved) : { highScore: 0, unlockedLevel: 1 };
+                } catch {
+                    return { highScore: 0, unlockedLevel: 1 };
+                }
+            }
+
+            saveHighScores() {
+                try {
+                    localStorage.setItem('voidwing_scores', JSON.stringify(this.highScores));
+                } catch {
+                    // Silently fail
+                }
+            }
+        }
+
+        let game;
+        window.addEventListener('load', () => {
+            game = new VoidWingGame();
+        });
+
+        window.addEventListener('resize', () => {
+            if (game) game.setupCanvas();
+        });
+    </script>
+</body>
+</html>
